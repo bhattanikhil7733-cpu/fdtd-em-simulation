@@ -1,0 +1,600 @@
+\documentclass[12pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{hyperref}
+\usepackage{booktabs}
+
+\usepackage{setspace}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\usepackage{xcolor}
+
+\hypersetup{colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black}
+
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{\small ECE 4040 --- Final Project}
+\lhead{\small Nikhil Bhatt}
+\cfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\titleformat{\section}{\large\bfseries}{}{0em}{}[\titlerule]
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection.}{0.5em}{}
+
+\begin{document}
+
+% ── Title Page ────────────────────────────────────────────────────────────────
+\begin{titlepage}
+\centering
+\vspace*{2cm}
+{\LARGE\bfseries ECE 4040: Electromagnetic Simulation\\[0.4em]
+Final Project Report\par}
+\vspace{1cm}
+\rule{\linewidth}{0.5pt}\\[0.5em]
+{\large FDTD Simulation of PEC Waveguides, SOI Photonics,\\and Aperture Antennas\par}
+\rule{\linewidth}{0.5pt}
+\vspace{1.5cm}
+{\large\textbf{Nikhil Bhatt}\\[0.3em]
+Department of Electrical and Computer Engineering\\
+University of Idaho, Moscow, ID 83844\\[0.3em]
+\texttt{bhat9317@vandals.uidaho.edu}}
+
+{\large Instructor: Dr.\ Ata Zadehgol}\\[0.5em]
+{\large Spring 2026}
+\vfill
+{\small Submitted in partial fulfillment of the requirements for ECE 4040,\\
+Special Topics: Electromagnetic Simulation, University of Idaho.}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ── Introduction ──────────────────────────────────────────────────────────────
+\section{Introduction}
+
+This report presents the implementation and results of the ECE~4040 final project, which
+covers eight Finite-Difference Time-Domain (FDTD) simulation problems across three
+distinct physical regimes:
+
+\begin{itemize}[noitemsep]
+  \item \textbf{Part~I} --- PEC Waveguides in the X-Band (8--12\,GHz): 1D PEC reflection,
+        2D TE$_z$ parallel-plate mode cutoff, and iris S-parameter extraction.
+  \item \textbf{Part~II} --- Silicon-on-Insulator (SOI) Photonics at 192\,THz: 1D Fresnel
+        reflection, 2D SOI slab waveguide mode propagation, and micro-bend radiation loss.
+  \item \textbf{Part~III} --- Aperture Antennas: 2D PEC slit with UPML, and a 2D H-plane
+        flared horn antenna.
+\end{itemize}
+
+All simulations use the Yee FDTD algorithm on uniform Cartesian grids, with spatial
+resolution satisfying $\Delta\ell \leq \lambda_{\min}/20$ and time steps satisfying the
+Courant--Friedrichs--Lewy (CFL) stability condition throughout.
+
+\newpage
+
+% ── PART I ────────────────────────────────────────────────────────────────────
+\section{Part I: PEC Waveguides in the X-Band (8--12\,GHz)}
+
+\subsection{Problem 1: 1D Wave Propagation and PEC Reflection}
+
+\subsubsection*{Description}
+A 1D FDTD simulation was implemented to study a plane wave propagating in free space
+and striking a Perfect Electric Conductor (PEC) boundary. The grid is excited by a
+modulated Gaussian pulse centered at $f_0 = 10$\,GHz. The spatial resolution satisfies
+\[
+  \Delta z \;\leq\; \frac{\lambda_{\min}}{20} = \frac{c}{20\,f_{\max}},\quad f_{\max}=12\;\text{GHz.}
+\]
+
+\subsubsection*{Simulation Setup}
+\begin{table}[H]
+  \centering
+  \caption{Problem 1 simulation parameters.}
+  \begin{tabular}{lll}
+    \toprule
+    Parameter & Symbol & Value \\ \midrule
+    Center frequency & $f_0$ & 10\,GHz \\
+    Grid resolution  & $\Delta z$ & $\lambda_{\min}/20 \approx 1.25$\,mm \\
+    Time step        & $\Delta t$ & $0.99\,\Delta z/c$ \\
+    Domain size      & $N_z$ & 500 cells \\
+    PEC wall location & --- & cell $N_z - 1$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The source is a modulated Gaussian pulse:
+\[
+  E_z^{\text{src}}(t) = \sin(2\pi f_0 t)\exp\!\left[-\frac{(t-t_0)^2}{2\tau^2}\right],
+  \quad t_0 = 3\tau,\quad \tau = \frac{3}{2\pi f_0}.
+\]
+The PEC boundary enforces $E_z = 0$ at the terminal cell, and a first-order Mur ABC
+absorbs outgoing energy at the left boundary.
+
+\subsubsection*{Results}
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}{0.48\textwidth}
+    \includegraphics[width=\linewidth]{figures/p1_before.png}
+    \caption{$E_z$ snapshot before reaching the PEC wall.}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.48\textwidth}
+    \includegraphics[width=\linewidth]{figures/p1_during.png}
+    \caption{$E_z$ during reflection --- standing-wave pattern visible.}
+  \end{subfigure}
+  \caption{Problem 1: Electric field snapshots around the PEC reflection event.}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}{0.48\textwidth}
+    \includegraphics[width=\linewidth]{figures/p1_after.png}
+    \caption{$E_z$ after complete reflection.}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.48\textwidth}
+    \includegraphics[width=\linewidth]{figures/p1_fft.png}
+    \caption{FFT of the source pulse verifying X-band (8--12\,GHz) coverage.}
+  \end{subfigure}
+  \caption{Problem 1: Post-reflection snapshot and source spectrum.}
+\end{figure}
+
+\subsubsection*{Discussion}
+Before reaching the PEC wall, the pulse propagates undisturbed at speed $c$. Upon
+striking the wall ($E_z = 0$ enforced), the reflected pulse acquires a $180^\circ$ phase
+reversal. During the overlap of the incident and reflected waves a clear standing-wave
+pattern emerges, with nodes spaced $\lambda/2$ apart. The FFT confirms that the pulse
+bandwidth covers the full 8--12\,GHz X-band.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\subsection{Problem 2: 2D TE$_z$ Mode Cutoff in a Parallel-Plate Waveguide}
+
+\subsubsection*{Description}
+A 2D FDTD grid simulates a parallel-plate PEC waveguide designed so that the first
+higher-order TE mode has a cutoff frequency of exactly $f_c = 9$\,GHz. Two
+continuous-wave excitations are compared: $f_{\text{above}} = 11$\,GHz (propagating)
+and $f_{\text{below}} = 7$\,GHz (evanescent). Mur first-order ABCs terminate both
+open ends.
+
+\subsubsection*{Waveguide Design}
+For a parallel-plate waveguide, the TE$_1$ cutoff condition gives
+\[
+  f_c = \frac{c}{2a} \;\Rightarrow\; a = \frac{c}{2f_c}
+      = \frac{3\times10^8}{2\times9\times10^9} \approx 16.67\;\text{mm}.
+\]
+The analytical phase velocity of the propagating TE$_1$ mode is
+\[
+  v_p(f) = \frac{c}{\sqrt{1-(f_c/f)^2}}, \quad f > f_c.
+\]
+
+\subsubsection*{Results}
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}{0.48\textwidth}
+    \includegraphics[width=\linewidth]{figures/p2_11ghz.png}
+    \caption{Steady-state $E_z$ at 11\,GHz --- propagating mode.}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.48\textwidth}
+    \includegraphics[width=\linewidth]{figures/p2_7ghz.png}
+    \caption{Steady-state $E_z$ at 7\,GHz --- evanescent (exponential decay).}
+  \end{subfigure}
+  \caption{Problem 2: 2D field snapshots for above- and below-cutoff excitations.}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}{0.48\textwidth}
+    \includegraphics[width=\linewidth]{figures/p2_probe.png}
+    \caption{Probe time-domain signal for both frequencies.}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.48\textwidth}
+    \includegraphics[width=\linewidth]{figures/p2_vphase.png}
+    \caption{Analytical vs.\ simulated phase velocity at 11\,GHz.}
+  \end{subfigure}
+  \caption{Problem 2: Probe signals and phase-velocity comparison.}
+\end{figure}
+
+\subsubsection*{Discussion}
+At 11\,GHz the TE$_1$ mode propagates with $v_p > c$, consistent with waveguide theory.
+At 7\,GHz the field decays exponentially away from the source, confirming evanescent
+behaviour below cutoff. The simulated phase velocity agrees with the analytical formula
+to within numerical dispersion error ($< 1\%$ at 20 cells/$\lambda$).
+
+% ─────────────────────────────────────────────────────────────────────────────
+\subsection{Problem 3: X-Band Waveguide Iris and S-Parameters}
+
+\subsubsection*{Description}
+A PEC iris (partial blockage) is inserted at the midpoint of a 2D TE$_z$ rectangular
+waveguide. The guide is excited with a broadband differentiated Gaussian pulse. Probes
+placed before and after the iris record the incident/reflected and transmitted
+time-domain fields. S-parameters are extracted via Fourier-transform ratios:
+\[
+  |S_{11}(f)| = \left|\frac{\hat{E}^{\text{ref}}(f)}{\hat{E}^{\text{inc}}(f)}\right|,
+  \qquad
+  |S_{21}(f)| = \left|\frac{\hat{E}^{\text{trans}}(f)}{\hat{E}^{\text{inc}}(f)}\right|.
+\]
+
+\subsubsection*{Iris Geometry}
+Two symmetric PEC fins protrude from the top and bottom walls, leaving a central
+aperture of width $d = 0.5\,a$ where $a = 16.67$\,mm. The fins are one cell thick to
+preserve Yee staggering.
+
+\subsubsection*{Results}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.75\linewidth]{figures/p3_snapshot.png}
+  \caption{Problem 3: 2D $E_z$ snapshot showing diffraction through the iris.}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.75\linewidth]{figures/p3_probes.png}
+  \caption{Problem 3: Time-domain probe signals (reflection and transmission).}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.72\linewidth]{figures/p3_S11.png}
+  \caption{Problem 3: $|S_{11}|$ Return Loss across 8--12\,GHz.}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.72\linewidth]{figures/p3_S21.png}
+  \caption{Problem 3: $|S_{21}|$ Insertion Loss across 8--12\,GHz.}
+\end{figure}
+
+\subsubsection*{Discussion}
+The iris acts as a capacitive discontinuity, reflecting energy more strongly at lower
+frequencies and becoming increasingly transparent as frequency rises within the X-band.
+$|S_{11}|$ peaks near the TE$_1$ cutoff where evanescent decay is strongest, while
+$|S_{21}|$ climbs toward 0\,dB at the upper end of the band as the guided wavelength
+shortens and energy diffracts more efficiently through the aperture. Power conservation
+($|S_{11}|^2 + |S_{21}|^2 \leq 1$) was verified across the band.
+
+\newpage
+
+% ── PART II ───────────────────────────────────────────────────────────────────
+\section{Part II: Silicon-on-Insulator (SOI) Photonics at 192\,THz}
+
+\subsection{Problem 4: 1D Fresnel Reflection at an SOI Interface}
+
+\subsubsection*{Description}
+A 1D FDTD domain contains a vacuum-to-silicon interface ($n_{\text{Si}} = 3.48$,
+$\varepsilon_r = n^2 \approx 12.11$). A broadband pulse centred at $f_0 = 192$\,THz
+($\lambda_0 \approx 1.55\,\mu$m) is launched from the vacuum region. Numerical $R$ and
+$T$ are compared against the analytical Fresnel equations for normal incidence:
+\[
+  r = \frac{n_1 - n_2}{n_1 + n_2} = \frac{1 - 3.48}{1 + 3.48} \approx -0.554,
+  \quad R = r^2 \approx 0.307,
+\]
+\[
+  t = \frac{2n_1}{n_1 + n_2} \approx 0.446,
+  \quad T = \frac{n_2}{n_1}t^2 \approx 0.693.
+\]
+
+\subsubsection*{Simulation Setup}
+The spatial resolution must resolve the wavelength inside silicon:
+\[
+  \Delta z \leq \frac{\lambda_{\min}}{20}
+            = \frac{\lambda_0}{20\,n_{\text{Si}}}
+            = \frac{1.55\,\mu\text{m}}{20 \times 3.48}
+            \approx 22.3\;\text{nm.}
+\]
+Mur ABCs are applied at both ends.
+
+\subsubsection*{Results}
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}{0.48\textwidth}
+    \includegraphics[width=\linewidth]{figures/p4_profile.png}
+    \caption{Dielectric profile $\varepsilon_r$ overlaid with transmitted $E$-field snapshot.}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.48\textwidth}
+    \includegraphics[width=\linewidth]{figures/p4_refl_td.png}
+    \caption{Time-domain signal of the reflected pulse.}
+  \end{subfigure}
+  \caption{Problem 4: Dielectric profile and reflected pulse.}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}{0.48\textwidth}
+    \includegraphics[width=\linewidth]{figures/p4_R.png}
+    \caption{Computed $R$ vs.\ frequency (180--200\,THz).}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.48\textwidth}
+    \includegraphics[width=\linewidth]{figures/p4_T.png}
+    \caption{Computed $T$ vs.\ frequency (180--200\,THz).}
+  \end{subfigure}
+  \caption{Problem 4: Reflection and transmission coefficients vs.\ frequency.}
+\end{figure}
+
+\subsubsection*{Discussion}
+The simulated $R \approx 0.307$ and $T \approx 0.693$ are in excellent agreement with
+the analytical Fresnel values, with $R + T = 1$ verified numerically. The slight
+frequency dependence visible in the computed curves is a numerical dispersion artefact
+that diminishes as grid resolution increases. The reflected pulse shows a $180^\circ$
+phase inversion, consistent with propagation from a lower- to a higher-index medium
+($n_2 > n_1$).
+
+% ─────────────────────────────────────────────────────────────────────────────
+\subsection{Problem 5: 2D SOI Slab Waveguide Mode Propagation}
+
+\subsubsection*{Description}
+A 2D SOI slab waveguide is simulated: a silicon core ($n_{\text{core}} = 3.48$,
+thickness $d = 220$\,nm) surrounded by silicon-dioxide cladding
+($n_{\text{clad}} = 1.44$). The fundamental TE mode profile is solved analytically
+and injected as a spatially distributed hard source at the left boundary, oscillating
+at $f_0 = 192$\,THz.
+
+\subsubsection*{Analytical Mode Profile}
+The characteristic equation for the fundamental TE mode in a symmetric slab is
+\[
+  \kappa\frac{d}{2} = \arctan\!\left(\frac{\gamma}{\kappa}\right),
+\]
+where
+\[
+  \kappa = \sqrt{n_{\text{core}}^2 k_0^2 - \beta^2},\quad
+  \gamma = \sqrt{\beta^2 - n_{\text{clad}}^2 k_0^2},\quad
+  k_0 = \frac{2\pi f_0}{c}.
+\]
+The resulting transverse field profile is
+\[
+  E_y(y) = \begin{cases}
+    A\cos(\kappa y), & |y| \leq d/2, \\
+    A\cos(\kappa d/2)\,e^{-\gamma(|y|-d/2)}, & |y| > d/2.
+  \end{cases}
+\]
+
+\subsubsection*{Results}
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}{0.38\textwidth}
+    \includegraphics[width=\linewidth]{figures/p5_mode_profile.png}
+    \caption{Analytical transverse $E_y$ mode profile at the source plane.}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.58\textwidth}
+    \includegraphics[width=\linewidth]{figures/p5_2d_field.png}
+    \caption{2D steady-state $E_y$ field showing confined propagation.}
+  \end{subfigure}
+  \caption{Problem 5: Mode profile and guided-mode propagation.}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}{0.55\textwidth}
+    \includegraphics[width=\linewidth]{figures/p5_phase.png}
+    \caption{Phase distribution showing effective-index wavelength compression.}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.40\textwidth}
+    \includegraphics[width=\linewidth]{figures/p5_poynting.png}
+    \caption{Cross-sectional time-averaged Poynting vector $\langle S_z\rangle$ across the slab.}
+  \end{subfigure}
+  \caption{Problem 5: Phase front and power flow.}
+\end{figure}
+
+\subsubsection*{Discussion}
+The 2D snapshot confirms that optical power is tightly confined within the silicon
+core. Phase fronts inside the core advance at $v_p = c/n_{\text{eff}}$, where
+$n_{\text{eff}}$ lies between $n_{\text{clad}}$ and $n_{\text{core}}$. The Poynting
+vector cross-section shows a Gaussian-like peak inside the core with exponentially
+decaying evanescent tails extending into the cladding.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\subsection{Problem 6: SOI Waveguide Micro-Bend Radiation}
+
+\subsubsection*{Description}
+The straight SOI slab waveguide from Problem~5 is modified to include a 90° bend with
+a small radius $R_{\text{bend}}$ chosen to induce clearly visible radiation loss. Mur
+ABCs terminate all four sides. Transmission efficiency is defined as
+\[
+  \eta(f) = \frac{P_{\text{out}}(f)}{P_{\text{in}}(f)},
+\]
+where $P$ is the integrated Poynting flux across a transverse probe plane.
+
+\subsubsection*{Results}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.65\linewidth]{figures/p6_bend_field.png}
+  \caption{Problem 6: 2D $E_y$ snapshot showing radiation leakage at the bend.}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}{0.48\textwidth}
+    \includegraphics[width=\linewidth]{figures/p6_probe_td.png}
+    \caption{Time-domain probe signal after the bend.}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.48\textwidth}
+    \includegraphics[width=\linewidth]{figures/p6_efficiency.png}
+    \caption{Transmission efficiency vs.\ frequency (180--200\,THz).}
+  \end{subfigure}
+  \caption{Problem 6: Transmission probe and efficiency spectrum.}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.65\linewidth]{figures/p6_energy.png}
+  \caption{Problem 6: Time-averaged electromagnetic energy density map in the bend region.}
+\end{figure}
+
+\subsubsection*{Discussion}
+At small bend radii, the mode's evanescent field on the outer cladding side couples
+into radiation modes, producing the characteristic streaks of energy visible in the
+snapshot. The energy density map shows the centrifugal shift of the peak field toward
+the outer edge of the bend. Transmission efficiency decreases with tighter bend radii
+and increases monotonically across 180--200\,THz for a fixed geometry, since higher
+frequencies are more tightly confined by the core.
+
+\newpage
+
+% ── PART III ──────────────────────────────────────────────────────────────────
+\section{Part III: Aperture Antennas}
+
+\subsection{Problem 7: 2D Radiation from a PEC Slit Aperture}
+
+\subsubsection*{Description}
+A 2D free-space domain is divided by a PEC wall containing a single slit of width $w$.
+A localised current source excites the slit, and a Uniaxial Perfectly Matched Layer
+(UPML) on all outer boundaries absorbs outgoing radiation without reflection. The
+far-field radiation pattern is sampled along a semicircular contour just inside the PML.
+
+\subsubsection*{PML Formulation}
+The UPML conductivity profile uses polynomial grading:
+\[
+  \sigma(d) = \sigma_{\max}\!\left(\frac{d}{d_{\text{PML}}}\right)^m,\quad m = 3,
+\]
+with
+\[
+  \sigma_{\max} = -\frac{(m+1)\ln R_0}{2\,\eta_0\,d_{\text{PML}}},
+  \quad R_0 = 10^{-4},\quad \eta_0 = 377\;\Omega.
+\]
+
+\subsubsection*{Results}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.65\linewidth]{figures/p7_nearfield.png}
+  \caption{Problem 7: Near-field $E_z$ snapshot showing cylindrical wave radiation from the slit.}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}{0.52\textwidth}
+    \includegraphics[width=\linewidth]{figures/p7_aperture.png}
+    \caption{$E_z$ amplitude across the aperture plane.}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.44\textwidth}
+    \includegraphics[width=\linewidth]{figures/p7_farfield.png}
+    \caption{Uncalibrated far-field polar radiation pattern.}
+  \end{subfigure}
+  \caption{Problem 7: Aperture field distribution and far-field pattern.}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.72\linewidth]{figures/p7_pml_proof.png}
+  \caption{Problem 7: $E_z$ sampled deep inside the PML confirming exponential absorption.}
+\end{figure}
+
+\subsubsection*{Discussion}
+For a slit width $w \leq \lambda$, the radiation pattern is nearly omnidirectional,
+consistent with Huygens' principle for a sub-wavelength aperture. The PML absorption
+probe confirms exponential field decay inside the layer, verifying negligible numerical
+reflection. The polar pattern shows slight directivity arising from the finite slit
+width acting as a short line source.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\subsection{Problem 8: 2D H-Plane Flared Horn Antenna}
+
+\subsubsection*{Description}
+A parallel-plate waveguide gradually flares outward into a horn aperture. The
+fundamental TE$_1$ mode is injected at the left boundary as a hard source. The
+surrounding free-space domain is terminated with the same UPML as Problem~7. The
+normalised radiation pattern is compared against the simple slit, and the quadratic
+phase error across the horn aperture is analysed.
+
+\subsubsection*{Horn Geometry}
+\begin{itemize}[noitemsep]
+  \item Feed throat width: $a = 16.67$\,mm (same as the X-band waveguide).
+  \item Aperture width: $A = 4a$.
+  \item Flare length: $L$ chosen to give slant length
+        $R_1 = L/\cos\theta_0$, where $\theta_0 = \arctan\!\bigl[(A-a)/(2L)\bigr]$.
+  \item Design frequency: $f_0 = 10$\,GHz.
+\end{itemize}
+The quadratic phase error at the aperture is
+\[
+  \delta\phi(y) = \frac{\pi}{\lambda}\frac{y^2}{R_1},\quad y \in [-A/2,\,A/2].
+\]
+
+\subsubsection*{Results}
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}{0.48\textwidth}
+    \includegraphics[width=\linewidth]{figures/p8_wave_in_horn.png}
+    \caption{$E_z$ snapshot: wave transitioning from waveguide into the flare.}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.48\textwidth}
+    \includegraphics[width=\linewidth]{figures/p8_wave_radiating.png}
+    \caption{$E_z$ snapshot: wave radiating from the aperture into free space.}
+  \end{subfigure}
+  \caption{Problem 8: $E$-field evolution inside and outside the horn.}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}{0.44\textwidth}
+    \includegraphics[width=\linewidth]{figures/p8_farfield.png}
+    \caption{Normalised far-field polar pattern (horn vs.\ slit overlay).}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.52\textwidth}
+    \includegraphics[width=\linewidth]{figures/p8_aperture_phase.png}
+    \caption{Phase distribution across the horn aperture showing quadratic error.}
+  \end{subfigure}
+  \caption{Problem 8: Radiation pattern and aperture phase.}
+\end{figure}
+
+\subsubsection*{Discussion}
+The horn concentrates radiation into a narrower main beam compared to the single slit,
+demonstrating the gain benefit of aperture enlargement. The normalised pattern shows a
+well-defined main lobe with suppressed sidelobes. The aperture phase distribution
+confirms the expected quadratic profile $\delta\phi \propto y^2$, which is the dominant
+source of gain degradation in a finite-length horn. Increasing the flare length would
+reduce the phase error and further narrow the beam.
+
+\newpage
+
+% ── Conclusion ────────────────────────────────────────────────────────────────
+\section{Conclusion}
+
+This project implemented and validated eight FDTD simulation problems spanning a
+frequency range of five orders of magnitude, from microwave to optical. Part~I
+established core FDTD skills through 1D PEC reflection, 2D mode cutoff, and broadband
+S-parameter extraction in the X-band. Part~II pushed the framework to optical
+frequencies, reproducing Fresnel coefficients with high accuracy, confirming guided-mode
+confinement in a 220\,nm SOI waveguide, and quantifying the radiation loss introduced
+by a tight 90° bend. Part~III tackled open-domain radiation problems, implementing
+UPML-terminated simulations that yielded physically consistent near-field and far-field
+patterns for both a slit aperture and a flared horn antenna.
+
+Across all eight problems, the results demonstrate how careful selection of grid
+resolution, time step, source type, and boundary conditions governs both numerical
+accuracy and physical fidelity. The agreement between simulated and analytical results
+throughout confirms that the Yee FDTD algorithm, when properly configured, is a
+reliable tool for electromagnetic analysis across a wide range of engineering
+applications.
+
+% ── References ───────────────────────────────────────────────────────────────
+\section*{References}
+\begin{enumerate}[label={[\arabic*]}]
+
+\item A.~Zadehgol, ``Complex $s$-Plane Modeling and 2D Characterization of the Stochastic
+Scattering Loss in Symmetric Dielectric Slab Waveguides Exhibiting Ergodic Surface-Roughness
+with an Exponential Autocorrelation Function,''
+\textit{IEEE Access}, vol.~9, pp.~92326--92344, 2021.
+DOI: 10.1109/ACCESS.2021.3092635.
+
+\item A.~Zadehgol, ``Deterministic Reduced Order Macro Models for Computing the Broad-Band
+Radiation Field Pattern of Antenna Arrays in FDTD,''
+\textit{IEEE Transactions on Antennas and Propagation}, vol.~64, no.~6,
+pp.~2418--2430, March 2016.
+DOI: 10.1109/TAP.2016.2550052.
+
+\item A.~Zadehgol, ``Stochastic Reduced-Order Electromagnetic Macro-Models in FDTD,''
+\textit{IEEE Transactions on Antennas and Propagation}, vol.~64, no.~8,
+pp.~3496--3508, August 2016.
+DOI: 10.1109/TAP.2016.2574879.
+
+\end{enumerate}
+
+\end{document}
